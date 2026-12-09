@@ -60,6 +60,7 @@ def main():
         _use_updated_ytdlp()
         import spotdl_fast
         spotdl_fast._patch_spotapi()
+        spotdl_fast._patch_youtube_search()
         from spotdl.console import console_entry_point
         return console_entry_point()
 

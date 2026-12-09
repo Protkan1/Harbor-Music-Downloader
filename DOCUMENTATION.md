@@ -322,6 +322,13 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.2 (2026-12-09) - Spotify indirmeleri ~2-3 kat hızlı
+- Ölçüm (tek şarkı): Spotify bilgisi 26 sn → ~5 sn, YouTube araması 24 sn → ~2 sn; toplam 68 sn → ~25-30 sn. İndirme + dönüştürme (~14 sn) ve şarkı sözü (~5 sn) aynı.
+- **`spotdl_fast._patch_youtube_search`:** spotDL'in `ytsearch10:` araması 10 sonucu tek tek tam açıyordu; artık `extract_flat` (ad/süre/kanal/izlenme yeterli, eşleşmeler aynı).
+- **Paylaşılan Spotify oturumu:** spotapi her nesne için (şarkı, sanatçı, albüm) ayrı oturum açıyordu; bir çalışmada ilk oturum (sayfa, erişim ve istemci jetonu) paylaşılır, süresi dolunca yenilenir.
+- **Disk önbelleği:** web-player paketindeki GraphQL işlem kimlikleri (`"ad","query","sha256"`) `%LOCALAPPDATA%\Harbor\spotapi-cache` içinde saklanır (~19 KB, paket URL'sine bağlı, yeni pakette eskisi silinir); ~80 JS parçası her çalıştırmada indirilmez.
+- Test: önce/sonra şarkı meta verileri (30 alan) aynı; 50 şarkılık liste 2 sn'de okunuyor.
+
 ### Sürüm 2.15.1 (2026-12-09) - yt-dlp için JavaScript çalıştırıcısı, açıkken güncelleme denetimi
 - **Sorun:** Motordaki yt-dlp'nin JS çalıştırıcısı yoktu ("JS runtimes: none"). YouTube formatları JS doğrulamasının arkasında olduğundan indirmeler aralıklı olarak "Requested format is not available" → "İndirilen dosya bulunamadı" ile bitiyordu (www.youtube.com'da da).
 - **Çözüm (`tools.ts`):** Electron'un içindeki Node.js kullanılır: alt süreçlere `ELECTRON_RUN_AS_NODE=1`, yt-dlp'ye `--js-runtimes node:<Harbor.exe>`, spotdl'ye `--yt-dlp-args '--js-runtimes "node:<Harbor.exe>"'`. Test: 20/20 spotdl indirmesi başarılı (öncesinde 3 denemenin 2'si hatalı). Çalma hazırlığı ~1-1,5 sn uzar.

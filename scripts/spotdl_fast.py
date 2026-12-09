@@ -15,6 +15,60 @@ used unchanged, so the worst case is the old speed, never a failure.
 usage: python spotdl_fast.py <spotdl arguments...>
 """
 import sys
+import os
+import re
+import json
+import hashlib
+
+# The web-player bundle URL is versioned, so its operation hashes never change for that
+# URL. Kept on disk, later runs skip the ~80 chunk downloads (~10 s) until Spotify ships a
+# new web player. Only the "name","query|mutation","<sha256>" triples are stored (a few KB);
+# spotapi's part_hash() finds them in that compact string exactly as in the full bundle.
+_OP_RE = re.compile(r'"([A-Za-z0-9_]+)","(query|mutation)","([0-9a-f]{64})"')
+
+
+def _cache_file(key):
+    base = os.environ.get('LOCALAPPDATA') or os.path.expanduser('~')
+    d = os.path.join(base, 'Harbor', 'spotapi-cache')
+    return d, os.path.join(d, hashlib.sha1(key.encode('utf-8')).hexdigest() + '.json')
+
+
+def _compact(raw):
+    ops = _OP_RE.findall(str(raw))
+    if len(ops) < 10:  # unexpected shape: keep spotapi's full string
+        return None
+    return ''.join(f'"{n}","{k}","{h}"\n' for n, k, h in ops)
+
+
+def _disk_load(key):
+    try:
+        _, f = _cache_file(key)
+        with open(f, encoding='utf-8') as fh:
+            data = json.load(fh)
+        if data.get('key') == key and _OP_RE.search(data.get('ops', '')):
+            return data['ops']
+    except Exception:
+        pass
+    return None
+
+
+def _disk_save(key, ops):
+    try:
+        d, f = _cache_file(key)
+        os.makedirs(d, exist_ok=True)
+        # Only the newest bundle is useful: drop older ones
+        for old in os.listdir(d):
+            if old.endswith('.json'):
+                try:
+                    os.remove(os.path.join(d, old))
+                except OSError:
+                    pass
+        tmp = f + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump({'key': key, 'ops': ops}, fh)
+        os.replace(tmp, f)
+    except Exception:
+        pass
 
 
 def _patch_spotapi():
@@ -41,6 +95,11 @@ def _patch_spotapi():
             key = str(self.js_pack)
             if key in cache:
                 self.raw_hashes = cache[key]
+                return
+            disk = _disk_load(key)
+            if disk:
+                cache[key] = disk
+                self.raw_hashes = disk
                 return
 
             resp = self.client.get(key)
@@ -70,6 +129,10 @@ def _patch_spotapi():
             session.close()
 
             raw = main + ''.join(parts)
+            compact = _compact(raw)
+            if compact:
+                _disk_save(key, compact)
+                raw = compact
             cache[key] = raw
             self.raw_hashes = raw
         except Exception:
@@ -78,9 +141,81 @@ def _patch_spotapi():
 
     base.get_sha256_hash = fast_get_sha256_hash
 
+    # Every spotapi object (track, artist, album ...) also opens its own web-player session:
+    # the open.spotify.com page, an access token and a client token, ~4 s each time. Within
+    # one run the first session is shared (tokens are refreshed by spotapi when they expire).
+    import time as _time
+
+    shared = {}
+    fields = ('js_pack', 'client_version', 'server_cfg', 'device_id', 'access_token',
+              'client_id', 'access_token_expires_at_ms')
+    orig_session = getattr(base, 'get_session', None)
+    orig_ctoken = getattr(base, 'get_client_token', None)
+    if orig_session is None or orig_ctoken is None:
+        return
+
+    def fresh():
+        exp = shared.get('access_token_expires_at_ms') or 0
+        return 'access_token' in shared and (not exp or _time.time() * 1000 + 120_000 < exp)
+
+    def shared_session(self):
+        if fresh():
+            try:
+                for f in fields:
+                    if f in shared:
+                        setattr(self, f, shared[f])
+                return
+            except Exception:
+                pass
+        orig_session(self)
+        try:
+            for f in fields:
+                v = getattr(self, f, sc._Undefined)
+                if v is not sc._Undefined:
+                    shared[f] = v
+        except Exception:
+            shared.clear()
+
+    def shared_client_token(self):
+        if fresh() and shared.get('client_token'):
+            if self.access_token is sc._Undefined:
+                shared_session(self)
+            self.client_token = shared['client_token']
+            return
+        orig_ctoken(self)
+        if self.client_token is not sc._Undefined:
+            shared['client_token'] = self.client_token
+
+    base.get_session = shared_session
+    base.get_client_token = shared_client_token
+
+
+def _patch_youtube_search():
+    """
+    spotDL's YouTube provider runs `ytsearch10:` as a full extraction: every one of the 10
+    results is opened (player JS, JS challenge, formats), ~20 s per song. Matching only
+    needs title / duration / uploader / views, which a flat search already returns.
+    """
+    try:
+        from spotdl.providers.audio import youtube as yt_mod
+        from yt_dlp import YoutubeDL as _YDL
+    except Exception:
+        return
+
+    class FlatSearchYDL(_YDL):
+        def __init__(self, params=None, *args, **kwargs):
+            params = dict(params or {})
+            if params.get('skip_download'):
+                params['extract_flat'] = 'in_playlist'
+            super().__init__(params, *args, **kwargs)
+
+    if hasattr(yt_mod, 'YoutubeDL'):
+        yt_mod.YoutubeDL = FlatSearchYDL
+
 
 if __name__ == '__main__':
     _patch_spotapi()
+    _patch_youtube_search()
     from spotdl.console import console_entry_point
 
     sys.argv = ['spotdl'] + sys.argv[1:]
