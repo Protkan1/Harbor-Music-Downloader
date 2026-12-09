@@ -384,6 +384,8 @@ export class DownloadManager {
       'download', task.request.url,
       '--output', path.join(task.folder, '{artists} - {title}.{output-ext}'),
       '--threads', '8',
+      // Match on regular YouTube: music.youtube.com links often fail to download
+      '--audio', 'youtube',
       '--simple-tui',
     ];
   }

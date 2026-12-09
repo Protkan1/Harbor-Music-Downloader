@@ -322,6 +322,11 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.0 (2026-12-09) - Spotify indirmeleri normal YouTube'dan, daha hızlı çalma
+- **Sorun:** spotdl varsayılan olarak YouTube Music'te arıyordu; `music.youtube.com` linkleri bazı sistemlerde "AudioProviderError: YT-DLP download error" ve "İndirilen dosya bulunamadı" ile bitiyordu.
+- **Çözüm:** `DownloadManager.buildSpotdlArgs` spotdl'ye `--audio youtube` verir; eşleştirme ve indirme normal `www.youtube.com` üzerinden yapılır. (Mobil istemci `player_client=android_vr` denendi: tam indirmede HTTP 403 verdiği için kullanılmadı.)
+- **Daha hızlı çalma (`playerbar.ts`):** İçe aktarılan Spotify şarkıları Spotify sayfası açılmadan doğrudan ad/sanatçıyla YouTube'da aranır, bulunan YouTube sayfası tekrar kullanılır. Sıradaki 2 şarkı önceden hazırlanır; hazırlanmakta olan şarkıya atlanınca iş baştan başlamaz, aynı istek beklenir.
+
 ### Sürüm 2.14.0 (2026-11-18) - Güncelleme kurulurken ilerleme penceresi
 - **Sorun:** Uygulama içi güncelleme kurulumu sessiz çalışıyordu (`--updated /S --force-run`). ~30 sn boyunca hiçbir pencere yoktu; eski sürüm kaldırılırken exe ~9 sn yoktu ve masaüstü kısayolu "Problem with Shortcut" veriyordu, Harbor da ancak kurulum bitince açılıyordu.
 - **Çözüm (`build/installer.nsh`, electron-builder'ın NSIS betiğine otomatik eklenir):** Güncellemede `.onInit` içinde `SetSilent normal` + `SetAutoClose true`; yalnızca ilerleme sayfası, gerçek ilerleme çubuğuyla ve "Harbor güncelleniyor / Yeni sürüm kuruluyor. Bitince Harbor kendiliğinden açılacak." başlığıyla görünür. Kurulum modu, klasör ve bitiş sayfaları atlanır, İptal düğmesi pasif. Kurulum sonunda masaüstü ve Başlat kısayolları yeniden yazılır + `SHChangeNotify` (boş simge kalmaz), Harbor hemen başlatılır (`--updated`). İlk kurulum eskisi gibi.

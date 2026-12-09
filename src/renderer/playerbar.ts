@@ -202,11 +202,25 @@ function buildOrder(startIndex: number) {
   }
 }
 
-async function resolveAudio(item: PlayItem): Promise<string | null> {
-  if (item.fileUrl) return item.fileUrl;
-  if (!item.url) return null;
+/** Resolutions in progress, so a skip during a prefetch waits for it instead of starting over. */
+const inflight = new Map<string, Promise<string | null>>();
+
+function resolveAudio(item: PlayItem): Promise<string | null> {
+  if (item.fileUrl) return Promise.resolve(item.fileUrl);
+  if (!item.url) return Promise.resolve(null);
   const hit = streamCache.get(item.url);
-  if (hit && Date.now() - hit.at < STREAM_TTL) return hit.url;
+  if (hit && Date.now() - hit.at < STREAM_TTL) return Promise.resolve(hit.url);
+  const key = item.url;
+  let p = inflight.get(key);
+  if (!p) {
+    p = resolveAudioNow(item).finally(() => inflight.delete(key));
+    inflight.set(key, p);
+  }
+  return p;
+}
+
+async function resolveAudioNow(item: PlayItem): Promise<string | null> {
+  if (!item.url) return null;
 
   const tryResolve = async (url: string) => {
     const res = await window.electronAPI.resolveStreamUrl(url);
@@ -216,7 +230,12 @@ async function resolveAudio(item: PlayItem): Promise<string | null> {
     const audioFmt = res.data.formats.find((f) => !f.isVideo);
     return audioFmt?.url ?? res.data.formats.find((f) => !f.audioUrl)?.url ?? res.data.streamUrl ?? null;
   };
-  let stream = await tryResolve(item.url);
+  // Imported Spotify tracks already carry title/artist: search YouTube directly instead of
+  // fetching the Spotify page first (or reuse the YouTube page found last time)
+  const spotify = /(^|\.)spotify\.com\//i.test(item.url) && !!item.title;
+  const first = spotify ? item.pageUrl || searchQueryFor(item.title, item.artist) : item.url;
+  let stream = await tryResolve(first);
+  if (!stream && spotify) stream = await tryResolve(item.url);
   // Not streamable as-is (some SoundCloud tracks are HLS-only): play the matching YouTube audio
   if (!stream && !/^ytsearch/i.test(item.url) && item.title) stream = await tryResolve(searchQueryFor(item.title, item.artist));
   if (stream) streamCache.set(item.url, { url: stream, at: Date.now() });
@@ -247,9 +266,12 @@ async function loadCurrent(autoplay: boolean) {
   maybeRadio();
 }
 
+/** Resolves the next two songs in the background so skipping is instant. */
 function prefetchNext() {
-  const next = queue[order[pos + 1]];
-  if (next && !next.fileUrl && next.url) void resolveAudio(next);
+  for (const k of [1, 2]) {
+    const next = queue[order[pos + k]];
+    if (next && !next.fileUrl && next.url) void resolveAudio(next);
+  }
 }
 
 function togglePlay() {
