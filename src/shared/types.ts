@@ -313,6 +313,8 @@ export interface DownloadProgressPayload {
   speed?: string;
   /** Raw ETA string from the tool, e.g. "00:42". */
   eta?: string;
+  /** spotdl: what it is doing right now (shown instead of "Preparing..."). */
+  stage?: 'spotifyLookup' | 'searching' | 'fetching' | 'converting';
   title?: string;
   rawLog?: string;
   error?: string;

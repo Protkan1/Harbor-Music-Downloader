@@ -387,6 +387,8 @@ export class DownloadManager {
       '--threads', '8',
       // Match on regular YouTube: music.youtube.com links often fail to download
       '--audio', 'youtube',
+      // AZLyrics (spotDL's default middle provider) costs ~3 s per song and rarely finds anything
+      '--lyrics', 'genius', 'musixmatch',
       '--simple-tui',
       // Same JS runtime as Harbor's own yt-dlp calls (spotDL splits this string like a shell)
       ...(js ? ['--yt-dlp-args', `--js-runtimes "${js}"`] : []),
@@ -465,12 +467,26 @@ export class DownloadManager {
       return;
     }
 
-    // "<Artist - Title>: Searching for song | Downloading | Embedding metadata | Done"
+    // "Processing query: <url>": spotDL is reading the Spotify track / playlist
+    if (/^Processing query:/i.test(text)) {
+      this.emit(task, { status: 'downloading', stage: 'spotifyLookup', percent: Math.max(task.percent, 5), title: task.displayTitle });
+      return;
+    }
+
+    // "<Artist - Title>: Searching for song | Getting audio meta | Downloading | Embedding metadata | Done"
+    // Each line is printed when that step *ends* the previous one: the audio itself is fetched
+    // after "Getting audio meta", and "Downloading" marks the start of the MP3 conversion.
     const step = text.match(/^(.+):\s+(Searching for song|Getting audio meta|Downloading|Converting|Embedding metadata|Done|Skipped)$/);
     if (step) {
       task.displayTitle = step[1];
-      const converting = step[2] === 'Converting' || step[2] === 'Embedding metadata';
-      this.emit(task, { status: converting ? 'converting' : 'downloading', title: step[1] });
+      const converting = step[2] === 'Downloading' || step[2] === 'Converting' || step[2] === 'Embedding metadata';
+      const stage =
+        step[2] === 'Searching for song' ? 'searching' : step[2] === 'Getting audio meta' ? 'fetching' : converting ? 'converting' : undefined;
+      // A single song has no "n/m complete" until the very end: move the bar per step instead
+      const single = /\/track\//i.test(task.request.url);
+      const stepPct: Record<string, number> = { 'Searching for song': 15, 'Getting audio meta': 25, Downloading: 75, Converting: 80, 'Embedding metadata': 92, Done: 95 };
+      const percent = single && stepPct[step[2]] ? Math.max(task.percent, stepPct[step[2]]) : undefined;
+      this.emit(task, { status: converting ? 'converting' : 'downloading', title: step[1], stage, percent });
       return;
     }
 

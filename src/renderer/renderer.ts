@@ -512,6 +512,13 @@ const ICON_VIDEO = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" 
 const ICON_AUDIO = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></svg>`;
 const ICON_TRASH = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 
+const STAGE_KEYS: Record<NonNullable<DownloadProgressPayload['stage']>, LangKey> = {
+  spotifyLookup: 'stageSpotify',
+  searching: 'stageSearching',
+  fetching: 'stageFetching',
+  converting: 'stageConverting',
+};
+
 const STATUS_KEYS: Record<DownloadStatus, LangKey> = {
   queued: 'statusQueued',
   downloading: 'statusDownloading',
@@ -639,8 +646,8 @@ function renderTask(view: TaskView) {
   // Left info: speed / state text
   let info = '';
   if (p.status === 'queued') info = t('waitingInQueue');
-  else if (p.status === 'downloading') info = p.speed || t('preparing');
-  else if (p.status === 'converting') info = t('processing');
+  else if (p.status === 'downloading') info = p.speed || (p.stage ? t(STAGE_KEYS[p.stage]) : t('preparing'));
+  else if (p.status === 'converting') info = p.stage === 'converting' ? t('stageConverting') : t('processing');
   else if (p.status === 'completed') info = t('statusCompleted');
   else if (p.status === 'cancelled') info = t('statusCancelled');
   else if (p.status === 'error') info = errorText(p);

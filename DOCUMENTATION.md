@@ -322,6 +322,11 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.3 (2026-12-09) - İndirme aşamaları görünür, AZLyrics kaldırıldı
+- **Aşama göstergesi:** spotDL'in satırları ("Processing query", "Searching for song", "Getting audio meta", "Downloading", "Embedding metadata") `DownloadProgressPayload.stage` olarak gönderilir; görev satırında "Hazırlanıyor... 0%" yerine "Spotify'dan şarkı bilgisi alınıyor / YouTube'da aranıyor / İndiriliyor / MP3'e dönüştürülüyor" yazar. Tek şarkıda (`/track/`) çubuk aşamalarla ilerler (5/15/25/75/92%). Not: spotDL bir aşamanın satırını o aşama *başlarken değil önceki bittiğinde* yazar; ses "Getting audio meta" sonrasında iner, "Downloading" dönüştürmenin başlangıcıdır.
+- **Şarkı sözü:** `--lyrics genius musixmatch` (AZLyrics ~3 sn sürüyor ve nadiren bulıyordu).
+- Ölçüm (yalıtılmış test kopyası, gerçek arayüz, 7 dk'lık şarkı): 22,7 sn (2.15.2'de motor 36 sn).
+
 ### Sürüm 2.15.2 (2026-12-09) - Spotify indirmeleri ~2-3 kat hızlı
 - Ölçüm (tek şarkı): Spotify bilgisi 26 sn → ~5 sn, YouTube araması 24 sn → ~2 sn; toplam 68 sn → ~25-30 sn. İndirme + dönüştürme (~14 sn) ve şarkı sözü (~5 sn) aynı.
 - **`spotdl_fast._patch_youtube_search`:** spotDL'in `ytsearch10:` araması 10 sonucu tek tek tam açıyordu; artık `extract_flat` (ad/süre/kanal/izlenme yeterli, eşleşmeler aynı).
