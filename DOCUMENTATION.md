@@ -322,6 +322,11 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.5 (2026-12-09) - Birden fazla sanatçılı şarkılar
+- **Sorun 1:** spotDL "<tüm sanatçılar> - <ad>" ile arar; "micki jayy, alexis brooke - mutual feelings" gibi aramalar YouTube'da hiç sonuç döndürmeyebilir. **Çözüm:** `YouTube.get_results` boş dönerse ve birden fazla sanatçı varsa yalnızca ana sanatçıyla bir kez daha aranır.
+- **Sorun 2:** spotDL öne çıkan sanatçıları YouTube sonucunda `result.artists`'ten arar (yok); "(feat. Alexis Brooke)" başlıkta olsa bile 0 puan, ortalama %50 → elenir. **Çözüm:** `calc_artists_match` 70'in altındaysa öne çıkan sanatçılar başlık/kanal adında aranır; video ana sanatçının kanalındaysa hepsi eşleşmiş sayılır. Ad ve süre eşikleri aynen.
+- Test: 13 şarkılık karşılaştırmada Mutual Feelings dışında hepsi 2.15.4 ile aynı videoyla eşleşti (Get Lucky 3+3 tekrarda da aynı).
+
 ### Sürüm 2.15.4 (2026-12-09) - Sanatçı kanal adından da eşleşir
 - **Sorun:** spotDL sanatçıyı yalnızca YouTube başlığında arar. Başlık sanatçıyı başka yazımla verdiğinde (ör. Kiril "Даница Црногорчевић" → "danitsa tsrnogorchevitsh") sanatçının kendi kanalındaki resmi video bile %0 sanatçı puanı alıp elenir: "LookupError: No results found".
 - **Çözüm (`spotdl_fast._patch_artist_channel_match`):** `calc_main_artist_match` 70'in altındaysa ve kanal adı (slug) ana sanatçıyı içeriyorsa 100 sayılır (resmi kanallar, "Sanatçı - Topic"). Ad ve süre eşikleri aynen geçerli.

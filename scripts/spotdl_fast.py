@@ -212,6 +212,31 @@ def _patch_youtube_search():
     if hasattr(yt_mod, 'YoutubeDL'):
         yt_mod.YoutubeDL = FlatSearchYDL
 
+    # spotDL searches "<all artists> - <title>". With features ("micki jayy, alexis brooke -
+    # mutual feelings") YouTube sometimes returns nothing at all, while "<main artist> -
+    # <title>" finds the official upload first. Only on an empty result: search once more
+    # with the main artist alone (the usual name / artist / duration checks still apply).
+    provider = getattr(yt_mod, 'YouTube', None)
+    orig_results = getattr(provider, 'get_results', None) if provider else None
+    if orig_results is None:
+        return
+
+    def get_results(self, search_term, *args, **kwargs):
+        results = orig_results(self, search_term, *args, **kwargs)
+        if results:
+            return results
+        try:
+            artists, sep, title = str(search_term).partition(' - ')
+            if sep and ',' in artists:
+                main = artists.split(',')[0].strip()
+                if main:
+                    return orig_results(self, f'{main} - {title}', *args, **kwargs)
+        except Exception:
+            pass
+        return results
+
+    provider.get_results = get_results
+
 
 def _patch_artist_channel_match():
     """
@@ -247,6 +272,33 @@ def _patch_artist_channel_match():
         return score
 
     m.calc_main_artist_match = main_artist_match
+
+    # Featured artists: spotDL takes them from result.artists, which YouTube results don't
+    # have, so "Mutual Feelings (feat. Alexis Brooke)" scores 0 for Alexis Brooke and the
+    # average drops to 50 %. Count a featured artist when the title or channel names them,
+    # and all of them when the upload is on the main artist's own channel (official uploads
+    # often leave "feat." out of the title).
+    orig_others = getattr(m, 'calc_artists_match', None)
+    if orig_others is None:
+        return
+
+    def artists_match(song, result):
+        score = orig_others(song, result)
+        try:
+            others = list(song.artists[1:]) if song.artists else []
+            if score >= 70 or not others or getattr(result, 'artists', None):
+                return score
+            channel = compact(getattr(result, 'author', '') or '')
+            main = compact(song.artists[0])
+            if len(main) >= 3 and main in channel:
+                return 100.0
+            text = compact(getattr(result, 'name', '') or '') + channel
+            found = sum(1 for a in others if len(compact(a)) >= 3 and compact(a) in text)
+            return max(score, 100.0 * found / len(others))
+        except Exception:
+            return score
+
+    m.calc_artists_match = artists_match
 
 
 if __name__ == '__main__':
