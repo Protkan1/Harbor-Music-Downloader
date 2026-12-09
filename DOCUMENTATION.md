@@ -322,6 +322,11 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.4 (2026-12-09) - Sanatçı kanal adından da eşleşir
+- **Sorun:** spotDL sanatçıyı yalnızca YouTube başlığında arar. Başlık sanatçıyı başka yazımla verdiğinde (ör. Kiril "Даница Црногорчевић" → "danitsa tsrnogorchevitsh") sanatçının kendi kanalındaki resmi video bile %0 sanatçı puanı alıp elenir: "LookupError: No results found".
+- **Çözüm (`spotdl_fast._patch_artist_channel_match`):** `calc_main_artist_match` 70'in altındaysa ve kanal adı (slug) ana sanatçıyı içeriyorsa 100 sayılır (resmi kanallar, "Sanatçı - Topic"). Ad ve süre eşikleri aynen geçerli.
+- Test: sorunlu şarkı resmi videoyla eşleşip indi. 7 şarkılık karşılaştırmada 4'ü aynı, 3'ü hayran yüklemesinden sanatçının resmi kanalına geçti (Metallica, Black Sabbath, Tarkan).
+
 ### Sürüm 2.15.3 (2026-12-09) - İndirme aşamaları görünür, AZLyrics kaldırıldı
 - **Aşama göstergesi:** spotDL'in satırları ("Processing query", "Searching for song", "Getting audio meta", "Downloading", "Embedding metadata") `DownloadProgressPayload.stage` olarak gönderilir; görev satırında "Hazırlanıyor... 0%" yerine "Spotify'dan şarkı bilgisi alınıyor / YouTube'da aranıyor / İndiriliyor / MP3'e dönüştürülüyor" yazar. Tek şarkıda (`/track/`) çubuk aşamalarla ilerler (5/15/25/75/92%). Not: spotDL bir aşamanın satırını o aşama *başlarken değil önceki bittiğinde* yazar; ses "Getting audio meta" sonrasında iner, "Downloading" dönüştürmenin başlangıcıdır.
 - **Şarkı sözü:** `--lyrics genius musixmatch` (AZLyrics ~3 sn sürüyor ve nadiren bulıyordu).

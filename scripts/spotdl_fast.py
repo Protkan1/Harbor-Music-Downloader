@@ -213,9 +213,46 @@ def _patch_youtube_search():
         yt_mod.YoutubeDL = FlatSearchYDL
 
 
+def _patch_artist_channel_match():
+    """
+    spotDL looks for the artist only in a YouTube result's *title*. When the title spells the
+    artist another way (e.g. Cyrillic "Даница Црногорчевић", transliterated to "danitsa
+    tsrnogorchevitsh") the official upload on the artist's own channel scores 0 % and the
+    song ends in "LookupError: No results found". The channel name is just as strong a sign:
+    if it contains the main artist ("Danica Crnogorčević", "Kansas - Topic"), the artist
+    counts as matched. Name and duration checks stay exactly as they are.
+    """
+    try:
+        from spotdl.utils import matching as m
+        from slugify import slugify
+    except Exception:
+        return
+    orig = getattr(m, 'calc_main_artist_match', None)
+    if orig is None:
+        return
+
+    def compact(s):
+        return slugify(s or '').replace('-', '')
+
+    def main_artist_match(song, result):
+        score = orig(song, result)
+        try:
+            if score < 70 and song.artists:
+                artist = compact(song.artists[0])
+                channel = compact(getattr(result, 'author', '') or '')
+                if len(artist) >= 3 and artist in channel:
+                    return 100.0
+        except Exception:
+            pass
+        return score
+
+    m.calc_main_artist_match = main_artist_match
+
+
 if __name__ == '__main__':
     _patch_spotapi()
     _patch_youtube_search()
+    _patch_artist_channel_match()
     from spotdl.console import console_entry_point
 
     sys.argv = ['spotdl'] + sys.argv[1:]
