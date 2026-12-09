@@ -39,6 +39,7 @@ let streamManager: StreamManager;
 let catalogService: CatalogService;
 let historyService: HistoryService;
 let updateService: UpdateService;
+let appUpdateService: AppUpdateService | undefined;
 
 // Harbor's icon for the window and taskbar. A packaged build carries it in the .exe as well;
 // in development this replaces Electron's default logo.
@@ -127,6 +128,8 @@ if (!app.requestSingleInstanceLock()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }
+    // Opened again while already running: a good moment to look for a new version
+    void appUpdateService?.checkOnStart();
   });
 }
 
@@ -144,8 +147,9 @@ app.whenReady().then(() => {
   const setupService = new SetupService(settingsService, updateService, (p) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('setup:progress', p);
   });
-  const appUpdateService = new AppUpdateService(settingsService, () => downloadManager.isIdle());
-  appUpdateService.onChange((s) => {
+  appUpdateService = new AppUpdateService(settingsService, () => downloadManager.isIdle());
+  const appUpdates = appUpdateService;
+  appUpdates.onChange((s) => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('appupdate:changed', s);
   });
   const powerService = new PowerService(settingsService);
@@ -165,7 +169,7 @@ app.whenReady().then(() => {
     probeService,
     libraryService,
     setupService,
-    appUpdateService,
+    appUpdates,
     powerService
   );
   libraryService.onChange(() => {
@@ -179,6 +183,7 @@ app.whenReady().then(() => {
   });
   createWindow();
   updateService.scheduleAutoCheck();
+  appUpdates.scheduleAutoCheck();
   setTimeout(() => downloadManager.backfillHistory().catch((err) => console.error('[history backfill]', err)), 4000);
 
   app.on('activate', () => {

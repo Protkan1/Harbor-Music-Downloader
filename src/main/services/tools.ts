@@ -58,14 +58,29 @@ export function initTools(userDataDir: string) {
     const key = Object.keys(UTF8_ENV).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
     UTF8_ENV[key] = FFMPEG_DIR + path.delimiter + (UTF8_ENV[key] ?? '');
   }
-  if (ENGINE_PATH) UTF8_ENV.HARBOR_YTDLP_ZIP = ytdlpZip;
+  if (ENGINE_PATH) {
+    UTF8_ENV.HARBOR_YTDLP_ZIP = ytdlpZip;
+    // Harbor's own exe doubles as Node.js for yt-dlp (see jsRuntimeSpec)
+    UTF8_ENV.ELECTRON_RUN_AS_NODE = '1';
+  }
+}
+
+/**
+ * YouTube hides its formats behind a JavaScript challenge; without a JS runtime yt-dlp
+ * only sometimes finds them ("Requested format is not available"). Electron contains
+ * Node.js, so Harbor's own exe is that runtime (run with ELECTRON_RUN_AS_NODE=1, set
+ * above for every child process). Nothing extra to install.
+ */
+export function jsRuntimeSpec(): string | null {
+  return ENGINE_PATH ? `node:${process.execPath.replace(/\\/g, '/')}` : null;
 }
 
 /** <userData>/tools/yt-dlp.zip: the updated yt-dlp the engine prefers over its own copy. */
 export const updatedYtDlpZip = () => ytdlpZip;
 
 export function ytdlpCommand(): ToolCommand {
-  return ENGINE_PATH ? { cmd: ENGINE_PATH, prefix: ['yt-dlp'] } : { cmd: 'yt-dlp', prefix: [] };
+  const js = jsRuntimeSpec();
+  return ENGINE_PATH ? { cmd: ENGINE_PATH, prefix: ['yt-dlp', ...(js ? ['--js-runtimes', js] : [])] } : { cmd: 'yt-dlp', prefix: [] };
 }
 
 export function ffmpegCommand(): string {

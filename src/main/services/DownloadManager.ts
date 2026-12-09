@@ -18,7 +18,7 @@ import { isSpotifyUrl } from '../../shared/urls';
 import { SettingsService } from './SettingsService';
 import { HistoryService } from './HistoryService';
 import { UTF8_ENV, commandSucceeds, killTree, readLines, resolvePython, resolveSpotdl, scriptPath } from './processUtils';
-import { engineCommand, ffmpegCommand, ytdlpCommand } from './tools';
+import { engineCommand, ffmpegCommand, ytdlpCommand, jsRuntimeSpec } from './tools';
 
 interface Task {
   id: string;
@@ -380,6 +380,7 @@ export class DownloadManager {
 
   private buildSpotdlArgs(task: Task): string[] {
     task.snapshot = this.snapshotMp3s(task.folder);
+    const js = jsRuntimeSpec();
     return [
       'download', task.request.url,
       '--output', path.join(task.folder, '{artists} - {title}.{output-ext}'),
@@ -387,6 +388,8 @@ export class DownloadManager {
       // Match on regular YouTube: music.youtube.com links often fail to download
       '--audio', 'youtube',
       '--simple-tui',
+      // Same JS runtime as Harbor's own yt-dlp calls (spotDL splits this string like a shell)
+      ...(js ? ['--yt-dlp-args', `--js-runtimes "${js}"`] : []),
     ];
   }
 

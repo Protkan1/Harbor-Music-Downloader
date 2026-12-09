@@ -64,10 +64,23 @@ export class AppUpdateService {
     });
   }
 
-  /** On start-up (after the first-run setup) when automatic updates are on. */
+  private lastAutoCheck = 0;
+
+  /**
+   * Automatic check (when automatic updates are on), at most every 10 minutes. Called every
+   * few hours and whenever Harbor is opened again while it is already running: a Harbor left
+   * open for days would otherwise only look for updates at its first start.
+   */
   public async checkOnStart(): Promise<AppUpdateStatus> {
     if (this.settings.getSettings().autoUpdateApp === false) return this.getStatus();
+    if (Date.now() - this.lastAutoCheck < 10 * 60 * 1000) return this.getStatus();
+    this.lastAutoCheck = Date.now();
     return this.check();
+  }
+
+  /** Periodic background check while Harbor stays open. */
+  public scheduleAutoCheck(everyMs = 3 * 60 * 60 * 1000) {
+    setInterval(() => void this.checkOnStart(), everyMs);
   }
 
   public async check(): Promise<AppUpdateStatus> {

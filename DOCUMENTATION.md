@@ -322,6 +322,11 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.1 (2026-12-09) - yt-dlp için JavaScript çalıştırıcısı, açıkken güncelleme denetimi
+- **Sorun:** Motordaki yt-dlp'nin JS çalıştırıcısı yoktu ("JS runtimes: none"). YouTube formatları JS doğrulamasının arkasında olduğundan indirmeler aralıklı olarak "Requested format is not available" → "İndirilen dosya bulunamadı" ile bitiyordu (www.youtube.com'da da).
+- **Çözüm (`tools.ts`):** Electron'un içindeki Node.js kullanılır: alt süreçlere `ELECTRON_RUN_AS_NODE=1`, yt-dlp'ye `--js-runtimes node:<Harbor.exe>`, spotdl'ye `--yt-dlp-args '--js-runtimes "node:<Harbor.exe>"'`. Test: 20/20 spotdl indirmesi başarılı (öncesinde 3 denemenin 2'si hatalı). Çalma hazırlığı ~1-1,5 sn uzar.
+- **Otomatik güncelleme:** Yalnızca ilk açılışta denetleniyordu; açık kalan Harbor yeni sürümü görmüyordu. Artık 3 saatte bir ve Harbor zaten açıkken yeniden açılınca da denetlenir (en sık 10 dakikada bir).
+
 ### Sürüm 2.15.0 (2026-12-09) - Spotify indirmeleri normal YouTube'dan, daha hızlı çalma
 - **Sorun:** spotdl varsayılan olarak YouTube Music'te arıyordu; `music.youtube.com` linkleri bazı sistemlerde "AudioProviderError: YT-DLP download error" ve "İndirilen dosya bulunamadı" ile bitiyordu.
 - **Çözüm:** `DownloadManager.buildSpotdlArgs` spotdl'ye `--audio youtube` verir; eşleştirme ve indirme normal `www.youtube.com` üzerinden yapılır. (Mobil istemci `player_client=android_vr` denendi: tam indirmede HTTP 403 verdiği için kullanılmadı.)
