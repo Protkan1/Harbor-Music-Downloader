@@ -209,6 +209,25 @@ def _patch_youtube_search():
                 params['extract_flat'] = 'in_playlist'
             super().__init__(params, *args, **kwargs)
 
+        def extract_info(self, url, *args, **kwargs):
+            info = super().extract_info(url, *args, **kwargs)
+            m = re.match(r'^ytsearch(\d*):(.+)$', str(url), re.S)
+            if not m or (info and info.get('entries')):
+                return info
+            # For signed-out visitors YouTube sometimes hides a search behind "Confirm your
+            # age - These results may be inappropriate for some users" and returns no results
+            # at all (random per visitor: "ailey rain - wish" was hidden in about half the
+            # tries). The same search with "audio" / "song" added was never hidden in tests.
+            n = m.group(1)
+            for extra in ('audio', 'song'):
+                try:
+                    alt = super().extract_info(f'ytsearch{n}:{m.group(2)} {extra}', *args, **kwargs)
+                except Exception:
+                    continue
+                if alt and alt.get('entries'):
+                    return alt
+            return info
+
     if hasattr(yt_mod, 'YoutubeDL'):
         yt_mod.YoutubeDL = FlatSearchYDL
 

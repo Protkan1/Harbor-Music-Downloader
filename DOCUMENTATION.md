@@ -322,6 +322,12 @@ npm run dev
 
 ## 8. 📋 Yapılan İyileştirmeler ve Sürüm Geçmişi (Changelog)
 
+### Sürüm 2.15.6 (2026-12-15) - YouTube'un yaş uyarısıyla boş dönen aramalar
+- **Sorun:** Oturumsuz ziyaretçilere YouTube bazı aramalarda sonuç yerine "Confirm your age - These results may be inappropriate for some users" (`backgroundPromoRenderer`) döndürür; rastgele, aynı oturumda kalıcı. "ailey rain - wish" denemelerin ~yarısında perdelendi → "LookupError: No results found". Filtresiz arama sayfası da aynı.
+- **Çözüm (`FlatSearchYDL.extract_info`):** `ytsearchN:` boş dönerse aynı arama sonuna " audio", sonra " song" eklenerek tekrarlanır (testte 12/12 perdesiz). Sonuç veren aramalar değişmez.
+- Test: Ailey Rain 6/6 eşleşme, 3/3 indirme; Mutual Feelings, Danica, Get Lucky aynı videolar.
+- Not: Keşfet'teki YouTube araması (CatalogService) da bundan etkilenebilir; henüz değiştirilmedi.
+
 ### Sürüm 2.15.5 (2026-12-09) - Birden fazla sanatçılı şarkılar
 - **Sorun 1:** spotDL "<tüm sanatçılar> - <ad>" ile arar; "micki jayy, alexis brooke - mutual feelings" gibi aramalar YouTube'da hiç sonuç döndürmeyebilir. **Çözüm:** `YouTube.get_results` boş dönerse ve birden fazla sanatçı varsa yalnızca ana sanatçıyla bir kez daha aranır.
 - **Sorun 2:** spotDL öne çıkan sanatçıları YouTube sonucunda `result.artists`'ten arar (yok); "(feat. Alexis Brooke)" başlıkta olsa bile 0 puan, ortalama %50 → elenir. **Çözüm:** `calc_artists_match` 70'in altındaysa öne çıkan sanatçılar başlık/kanal adında aranır; video ana sanatçının kanalındaysa hepsi eşleşmiş sayılır. Ad ve süre eşikleri aynen.
